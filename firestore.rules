@@ -1,0 +1,74 @@
+rules_version = '2';
+
+// The browser may READ shared game data but never write results.
+// Rooms, arguments, judge cards, ratings and match history are written only
+// by Cloud Functions (the Admin SDK bypasses these rules).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Public profile. No email or other private info is stored here.
+    match /users/{uid} {
+      allow read: if signedIn();
+      // Owners may change only their favourite club. Username and ratings are server-only.
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['favoriteTeam'])
+        && request.resource.data.favoriteTeam is string
+        && request.resource.data.favoriteTeam.size() <= 40;
+      allow create, delete: if false;
+
+      match /history/{matchId} {
+        allow read: if signedIn();
+        allow write: if false;
+      }
+    }
+
+    // Username reservations, so names stay unique.
+    match /usernames/{name} {
+      allow get: if signedIn();
+      allow list, write: if false;
+    }
+
+    // Debate rooms: you need the room code to open one, and rooms can't be listed.
+    match /rooms/{code} {
+      allow get: if signedIn();
+      allow list, write: if false;
+
+      match /arguments/{argId} {
+        allow read: if signedIn();
+        allow write: if false;
+      }
+
+      // Judge scorecards stay private; only the final verdict is published on the room.
+      match /cards/{judgeUid} {
+        allow read, write: if false;
+      }
+    }
+
+    // Prediction League: public pick counts; your own pick is visible only to you.
+    match /predictions/{eventId} {
+      allow read: if signedIn();
+      allow write: if false;
+      match /picks/{uid} {
+        allow get: if signedIn() && request.auth.uid == uid;
+        allow list, write: if false;
+      }
+    }
+
+    // GOAT rankings: the community aggregate is public; ballots are read-only (own ballot to prefill the editor).
+    match /goat/{listId} {
+      allow read: if signedIn();
+      allow write: if false;
+      match /ballots/{uid} {
+        allow get: if signedIn() && request.auth.uid == uid;
+        allow list, write: if false;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
