@@ -1,7 +1,7 @@
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Logo } from '../components/ui'
-import { auth, errorMessage, usingEmulators } from '../services/firebase'
+import { auth, demoMode, errorMessage, usingEmulators } from '../services/firebase'
 import { USERNAME_RULE, useProfile } from '../services/profile'
 
 export default function Onboarding() {
@@ -155,9 +155,13 @@ function CreatePlayer() {
       <button type="submit" className="btn-gold w-full py-3 text-base" disabled={!valid || busy}>
         {busy ? 'Signing you up…' : 'Enter the Arena'}
       </button>
-      <button type="button" onClick={signOutUser} className="mt-4 w-full text-center text-xs text-muted hover:text-white">
-        Use a different account
-      </button>
+      {demoMode ? (
+        <p className="mt-4 text-center text-xs text-muted">Public demo: no account needed. Your player and progress are saved in this browser only.</p>
+      ) : (
+        <button type="button" onClick={signOutUser} className="mt-4 w-full text-center text-xs text-muted hover:text-white">
+          Use a different account
+        </button>
+      )}
     </form>
   )
 }

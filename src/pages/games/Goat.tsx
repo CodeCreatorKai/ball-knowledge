@@ -1,18 +1,13 @@
-import { doc, onSnapshot, getDoc } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PageHeader, Panel } from '../../components/ui'
-import { GOAT_MAX_ITEMS, type GoatEntry } from '../../engine/community'
-import { api, db, errorMessage } from '../../services/firebase'
+import { GOAT_MAX_ITEMS } from '../../engine/community'
+import { useGoat } from '../../services/community'
+import { api, errorMessage } from '../../services/firebase'
 import { useRequiredProfile } from '../../services/profile'
 import { roomPath } from '../../services/rooms'
 import { SportSwitcher, useSport } from '../../services/sport'
 import type { GoatList } from '../../sports/types'
-
-interface GoatDoc {
-  ballots: number
-  ranking: GoatEntry[]
-}
 
 export default function Goat() {
   const { sport } = useSport()
@@ -38,18 +33,17 @@ export default function Goat() {
 function GoatBoard({ list, sportId }: { list: GoatList; sportId: string }) {
   const { user } = useRequiredProfile()
   const navigate = useNavigate()
-  const [agg, setAgg] = useState<GoatDoc | null | undefined>(undefined)
+  const { agg, mine: saved } = useGoat(list, user.uid)
   const [mine, setMine] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState('')
   const [challenge, setChallenge] = useState<{ challengerId: string; defenderId: string } | null>(null)
 
-  useEffect(() => onSnapshot(doc(db, 'goat', list.id), (s) => setAgg(s.exists() ? (s.data() as GoatDoc) : null), () => setAgg(null)), [list.id])
+  // Prefill the editor with your saved ballot once it loads.
+  const savedKey = saved?.join(',') ?? ''
   useEffect(() => {
-    getDoc(doc(db, 'goat', list.id, 'ballots', user.uid))
-      .then((s) => s.exists() && setMine(s.data().ranking))
-      .catch(() => {})
-  }, [list.id, user.uid])
+    if (savedKey) setMine(savedKey.split(','))
+  }, [savedKey])
 
   const label = (id: string) => list.items.find((i) => i.id === id)?.label ?? id
   const unranked = list.items.filter((i) => !mine.includes(i.id))

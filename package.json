@@ -13,7 +13,8 @@
     "seed": "FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 node functions/scripts/seed.mjs",
     "deploy": "firebase deploy --only firestore,functions",
     "test:e2e": "node scripts/e2e.mjs",
-    "bot": "node scripts/bot-opponent.mjs"
+    "bot": "node scripts/bot-opponent.mjs",
+    "deploy:pages": "bash scripts/deploy-pages.sh"
   },
   "dependencies": {
     "firebase": "^13.5.1",

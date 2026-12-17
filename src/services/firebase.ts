@@ -2,6 +2,7 @@ import { initializeApp } from 'firebase/app'
 import { connectAuthEmulator, getAuth } from 'firebase/auth'
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore'
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions'
+import { demoApi } from './demo'
 
 /**
  * With no VITE_FIREBASE_PROJECT_ID set, the app talks to the local Firebase
@@ -9,7 +10,13 @@ import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/
  * To use a real project, copy .env.example to .env.local and fill it in.
  */
 const env = import.meta.env
-export const usingEmulators = !env.VITE_FIREBASE_PROJECT_ID || env.VITE_USE_EMULATORS === 'true'
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]']
+/**
+ * Public demo: no Firebase project and not on this computer (e.g. GitHub Pages),
+ * so there are no emulators to reach. Everything runs in the browser (see demo.ts).
+ */
+export const demoMode = env.VITE_DEMO === 'true' || (!env.VITE_FIREBASE_PROJECT_ID && !LOCAL_HOSTS.includes(location.hostname))
+export const usingEmulators = !demoMode && (!env.VITE_FIREBASE_PROJECT_ID || env.VITE_USE_EMULATORS === 'true')
 
 const app = initializeApp(
   env.VITE_FIREBASE_PROJECT_ID
@@ -39,7 +46,7 @@ function callable<Req, Res = { ok: true }>(name: string) {
 }
 
 /** Typed wrappers for the Cloud Functions in functions/src/index.ts. */
-export const api = {
+const serverApi = {
   createProfile: callable<{ username: string; favoriteTeam: string }, { username: string }>('createProfile'),
   createRoom: callable<
     { topicId?: string; goat?: { sport: string; listId: string; challengerId: string; defenderId: string }; ranked: boolean; side: 'A' | 'B' },
@@ -58,6 +65,8 @@ export const api = {
   submitPrediction: callable<{ sport: string; eventId: string; pick: { winner: string; score?: [number, number] } }>('submitPrediction'),
   submitGoatBallot: callable<{ sport: string; listId: string; ranking: string[] }>('submitGoatBallot'),
 }
+
+export const api: typeof serverApi = demoMode ? (demoApi as unknown as typeof serverApi) : serverApi
 
 /** Turns a Firebase error into a sentence a player can read. */
 export function errorMessage(e: unknown): string {

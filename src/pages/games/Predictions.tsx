@@ -1,8 +1,8 @@
-import { doc, getDoc, onSnapshot } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { PageHeader, Panel } from '../../components/ui'
 import { isLocked, scorePick, type PredictionPick } from '../../engine/community'
-import { api, db, errorMessage } from '../../services/firebase'
+import { usePrediction } from '../../services/community'
+import { api, errorMessage } from '../../services/firebase'
 import { useRequiredProfile } from '../../services/profile'
 import { SportSwitcher, useSport } from '../../services/sport'
 import type { PredictionEvent } from '../../sports/types'
@@ -52,7 +52,7 @@ export default function Predictions() {
 
 function EventCard({ e, sportId }: { e: PredictionEvent; sportId: string }) {
   const { user } = useRequiredProfile()
-  const [counts, setCounts] = useState<{ total: number; counts: Record<string, number> } | null>(null)
+  const { counts, mine: saved } = usePrediction(e, user.uid)
   const [mine, setMine] = useState<PredictionPick | null>(null)
   const [winner, setWinner] = useState('')
   const [score, setScore] = useState<[string, string]>(['', ''])
@@ -60,18 +60,14 @@ function EventCard({ e, sportId }: { e: PredictionEvent; sportId: string }) {
   const locked = isLocked(e)
   const options = e.kind === 'match' && e.withScore ? [e.options[0], 'Draw', e.options[1]] : e.options
 
-  useEffect(() => onSnapshot(doc(db, 'predictions', e.id), (s) => setCounts(s.exists() ? (s.data() as { total: number; counts: Record<string, number> }) : null), () => {}), [e.id])
+  const savedKey = saved ? JSON.stringify(saved) : ''
   useEffect(() => {
-    getDoc(doc(db, 'predictions', e.id, 'picks', user.uid))
-      .then((s) => {
-        if (!s.exists()) return
-        const p = s.data() as PredictionPick
-        setMine(p)
-        setWinner(p.winner)
-        if (p.score) setScore([String(p.score[0]), String(p.score[1])])
-      })
-      .catch(() => {})
-  }, [e.id, user.uid])
+    if (!savedKey) return
+    const p = JSON.parse(savedKey) as PredictionPick
+    setMine(p)
+    setWinner(p.winner)
+    if (p.score) setScore([String(p.score[0]), String(p.score[1])])
+  }, [savedKey])
 
   // A score implies the result, so typing one picks the winner for you.
   function setGoals(i: 0 | 1, v: string) {

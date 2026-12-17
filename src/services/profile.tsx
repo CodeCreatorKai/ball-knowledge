@@ -1,9 +1,10 @@
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth'
 import { collection, doc, limit, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore'
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { MatchRecord, UserProfile } from '../types'
 import type { UserDoc } from './userDoc'
-import { api, auth, db } from './firebase'
+import { DEMO_UID, getDemo, resetDemo, setDemoTeam, subscribeDemo } from './demo'
+import { api, auth, db, demoMode } from './firebase'
 
 /**
  * Signed-in user + their public profile, live from Firestore.
@@ -26,7 +27,7 @@ interface ProfileContext {
 
 const Ctx = createContext<ProfileContext | null>(null)
 
-export function ProfileProvider({ children }: { children: ReactNode }) {
+function FirebaseProfileProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null | undefined>(undefined)
   // Tagged with the uid it belongs to, so a new sign-in never sees the previous user's doc.
   const [loaded, setLoaded] = useState<{ uid: string; data: UserDoc | null } | null>(null)
@@ -50,25 +51,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   }, [user])
 
   const doc_ = user && loaded?.uid === user.uid ? loaded.data : undefined
-  const profile = useMemo<UserProfile | null>(
-    () =>
-      doc_
-        ? {
-            username: doc_.username,
-            favoriteTeam: doc_.favoriteTeam,
-            ladders: doc_.ladders,
-            ladderGames: doc_.ladderGames,
-            overall: doc_.overall,
-            xp: doc_.xp ?? 0,
-            wins: doc_.wins,
-            losses: doc_.losses,
-            draws: doc_.draws,
-            history,
-            createdAt: new Date(doc_.createdAtMs).toISOString(),
-          }
-        : null,
-    [doc_, history],
-  )
+  const profile = useMemo<UserProfile | null>(() => (doc_ ? toProfile(doc_, history) : null), [doc_, history])
 
   const state: AuthState = user === undefined || (user && doc_ === undefined) ? 'loading' : !user ? 'signed-out' : !profile ? 'needs-profile' : 'ready'
 
@@ -92,6 +75,46 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
+
+function toProfile(d: UserDoc, history: MatchRecord[]): UserProfile {
+  return {
+    username: d.username,
+    favoriteTeam: d.favoriteTeam,
+    ladders: d.ladders,
+    ladderGames: d.ladderGames,
+    overall: d.overall,
+    xp: d.xp ?? 0,
+    wins: d.wins,
+    losses: d.losses,
+    draws: d.draws,
+    history,
+    createdAt: new Date(d.createdAtMs).toISOString(),
+  }
+}
+
+/** Public demo: one local player, stored in this browser. */
+function DemoProfileProvider({ children }: { children: ReactNode }) {
+  const store = useSyncExternalStore(subscribeDemo, getDemo)
+  const profile = useMemo(() => (store.user ? toProfile(store.user, store.history) : null), [store])
+  const value = useMemo<ProfileContext>(
+    () => ({
+      state: profile ? 'ready' : 'needs-profile',
+      user: { uid: DEMO_UID } as User,
+      profile,
+      createProfile: async (username, favoriteTeam) => {
+        await api.createProfile({ username, favoriteTeam })
+      },
+      updateFavoriteTeam: async (team) => setDemoTeam(team),
+      signOutUser: async () => {
+        if (window.confirm('This demo keeps your player in this browser only. Signing out deletes it. Continue?')) resetDemo()
+      },
+    }),
+    [profile],
+  )
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}
+
+export const ProfileProvider = demoMode ? DemoProfileProvider : FirebaseProfileProvider
 
 export function useProfile() {
   const ctx = useContext(Ctx)

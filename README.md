@@ -27,6 +27,14 @@ Your overall rating is the average of the ladders you've played. Profile level c
 
 Player ratings and "BK values" are our own game ratings, not official ones. No official logos or photos are used.
 
+## Public demo (GitHub Pages)
+
+`npm run deploy:pages` builds the site and publishes it to the `gh-pages` branch, which GitHub Pages serves.
+With no Firebase project configured, the public site runs as a **browser-only demo** (`src/services/demo.ts`):
+no account needed, every mode vs AI bots works, GOAT ballots and predictions work locally, and progress is saved
+in that browser. Online debates and shared leaderboards need the real server (see below). On `localhost` the app
+uses the emulators instead.
+
 ## Adding a sport
 
 A sport is one config file (`src/sports/football.ts`, `basketball.ts`): positions, formations, roster size,

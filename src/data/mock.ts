@@ -29,6 +29,44 @@ export const PLAYERS: SamplePlayer[] = [
 
 export const FRIENDS = PLAYERS.filter((p) => p.isFriend)
 
+const LADDER_IDS = ['debate', 'knowledge', 'auction', 'draft', 'prediction'] as const
+const OFFSETS: Record<(typeof LADDER_IDS)[number], number> = { debate: 40, knowledge: -30, auction: 10, draft: -60, prediction: -120 }
+
+/**
+ * A sample player as a users/{uid} document. Pure (no imports), so both the
+ * emulator seed script and the in-browser demo can use it.
+ */
+export function sampleUserDoc(p: SamplePlayer) {
+  const ladders: Record<string, Record<string, number>> = {}
+  const ladderGames: Record<string, Record<string, number>> = {}
+  const played: number[] = []
+  for (const sport of ['football', 'basketball']) {
+    const main = p.lean === 'both' || p.lean === sport
+    ladders[sport] = {}
+    ladderGames[sport] = {}
+    for (const m of LADDER_IDS) {
+      const wobble = ((p.username.length * 37 + m.length * 11 + sport.length * 7) % 90) - 45
+      ladders[sport][m] = Math.max(0, main ? p.base + OFFSETS[m] + wobble : 1000)
+      ladderGames[sport][m] = main ? 12 + (p.wins % 9) : 0
+      if (main) played.push(ladders[sport][m])
+    }
+  }
+  return {
+    username: p.username,
+    usernameLower: p.username.toLowerCase(),
+    favoriteTeam: p.favoriteTeam,
+    ladders,
+    ladderGames,
+    overall: Math.round(played.reduce((a, b) => a + b, 0) / played.length),
+    xp: (p.wins * 30 + p.losses * 12) * 2,
+    wins: p.wins,
+    losses: p.losses,
+    draws: 0,
+    practice: { day: '', xpToday: 0, lastAtMs: 0 },
+    createdAtMs: 0,
+  }
+}
+
 export const FRIEND_ACTIVITY = [
   { who: 'FalseNine', text: 'won a ranked debate on Henry vs. Salah', when: '12m', tone: 'win' as const },
   { who: 'PickAndRollPat', text: 'won a basketball auction with a $38M starting five', when: '40m', tone: 'win' as const },

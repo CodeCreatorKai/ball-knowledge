@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-do
 import { Navbar } from './components/Navbar'
 import { useProfile } from './services/profile'
 import { Logo } from './components/ui'
-import { usingEmulators } from './services/firebase'
+import { demoMode, usingEmulators } from './services/firebase'
 import Onboarding from './pages/Onboarding'
 import Home from './pages/Home'
 import Arena from './pages/Arena'
@@ -34,6 +34,11 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
+      {demoMode && (
+        <div className="border-b border-gold/30 bg-gold/10 px-4 py-2 text-center text-xs text-gold-soft">
+          Public demo: every mode vs AI bots works, and progress is saved in this browser. Online debates and shared rankings need the game server.
+        </div>
+      )}
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
         <Routes>
           <Route path="/" element={<Home />} />
